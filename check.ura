@@ -1,0 +1,39 @@
+passes i32
+fails i32
+
+mod test:
+    fn pass(name String):
+        passes += 1
+        io::out($"ok  {name}\n")
+
+    fn fail(name String, why String):
+        fails += 1
+        io::out($"fail  {name}")
+        if why.size > 0:
+            io::out($": {why}")
+        io::out("\n")
+
+    fn check(name String, held bool):
+        if held:
+            test::pass(name)
+            return
+        test::fail(name, "")
+
+    fn same(name String, got String, want String):
+        if got == want:
+            test::pass(name)
+            return
+        test::fail(name, $"got {got}")
+
+    fn holds(name String, body String, part String):
+        if body.contains(part.chars()):
+            test::pass(name)
+            return
+        test::fail(name, "missing text")
+
+    fn finish() i32:
+        if fails > 0:
+            io::out($"failed {fails}\n")
+            return 1
+        io::out($"passed {passes}\n")
+        return 0

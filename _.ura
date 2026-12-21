@@ -1,0 +1,9 @@
+// uranest/test — checks for Ura programs.
+//
+//     use "@/test"
+//     test::same("name", got, "want")
+//     return test::finish()
+
+use "@/core"
+
+use "./check"

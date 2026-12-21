@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/uranest/math/main/logo.png" width="110" alt="Ura">
+  <img src="https://raw.githubusercontent.com/uranest/core/main/assets/logo.png" width="110" alt="Ura">
 </p>
 
 <h1 align="center">test</h1>
@@ -39,3 +39,9 @@ return test::finish()
 ```
 ura install test
 ```
+
+## Used by
+
+This library stays in [uranest](https://github.com/uranest). These apps use it:
+
+- [Atelier](https://github.com/mohammedhrima/booking) — Open studios, held sessions, and notes.

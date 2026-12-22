@@ -1,0 +1,54 @@
+// Start the program under test, wait for it, stop it.
+//
+//     kid Process = match test::serve("./app", 8080, 5000):
+//                   case fail(e):   return test::bail("start", e.trim())
+//                   case pending(): return test::bail("start", "pending")
+//                   case ok(got):   got
+//     ...
+//     test::stop(&kid)
+
+// the child becomes `sh -c "exec <command>"`, so kid.pid is the command itself
+fn run(command String) Promise<Process>:
+    kid Process = match Process::new():
+                  case fail(e):   return Promise::fail(e)
+                  case pending(): return Promise::fail("fork pending\n")
+                  case ok(got):   got
+    if kid.isChild():
+        shell String = String::new("/bin/sh")
+        flag String = String::new("-c")
+        line String = $"exec {command}"
+        argv Array<char[]>
+        argv.push(shell.chars())
+        argv.push(flag.chars())
+        argv.push(line.chars())
+        argv.push([])
+        cstd::execv(shell.chars(), argv.data as i8[])
+        cstd::_exit(127)
+    return Promise::ok(kid)
+
+// run, then wait up to ms for 127.0.0.1:port; on timeout the command is stopped
+fn serve(command String, port i32, ms i32) Promise<Process>:
+    kid Process = match test::run(command):
+                  case fail(e):   return Promise::fail(e)
+                  case pending(): return Promise::fail("run pending\n")
+                  case ok(got):   got
+    if test::waitPort(port, ms):
+        return Promise::ok(kid)
+    test::stop(&kid)
+    return Promise::fail($"{command} did not listen on {port}\n")
+
+// SIGTERM, then reap it; a Process that never started is left alone
+fn stop(kid &Process):
+    if kid.pid <= 0:
+        return
+    kid.kill(cstd::SIGTERM)
+    match kid.wait():
+        case fail(_):
+        case pending():
+        case ok(_):
+    kid.pid = 0
+
+// fail name with why and end the run: return test::bail("open", e)
+fn bail(name String, why String) i32:
+    test::fail(name, why)
+    return test::finish()

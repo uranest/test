@@ -1,0 +1,65 @@
+use "@/core"
+use "@/test"
+
+// the checks below fail on purpose; the counts prove it
+test::group("pass")
+test::same("text", "ura", "ura")
+test::same("number", 7, 7)
+test::same("bool", 1 == 1, True)
+test::holds("holds", "hello ura", "ura")
+test::lacks("lacks", "hello ura", "zig")
+test::check("check", True)
+test::status("status", Status::ok())
+
+test::group("fail on purpose")
+test::same("text", "ura", "uranest")
+test::same("number", 7, 8)
+test::lacks("lacks", "a\r\nb", "\r\n")
+test::status("status", Status::fail("boom\n"))
+test::skip("skip", "on purpose")
+
+shown String = test::shown("a\r\nb\"c")
+wantShown String = "\"a\\r\\nb\\\"c\""
+failsSeen i32 = test::failCount
+skipsSeen i32 = test::skipCount
+passesSeen i32 = test::passCount
+
+test::passCount = 0
+test::failCount = 0
+test::skipCount = 0
+test::group("counts")
+test::same("passes", passesSeen, 7)
+test::same("fails", failsSeen, 4)
+test::same("skips", skipsSeen, 1)
+test::same("shown", shown, wantShown)
+test::check("port closed", not test::waitPort(1, 100))
+
+test::group("process")
+match test::run("sh -c 'exit 3'"):
+    case fail(e):
+        test::fail("run", e.trim())
+    case pending():
+        test::fail("run", "pending")
+    case ok(got):
+        kid Process = got
+        match kid.wait():
+            case fail(e):
+                test::fail("run", e.trim())
+            case pending():
+                test::fail("run", "pending")
+            case ok(code):
+                test::same("run exit code", code as i64, 3)
+match test::serve("sleep 5", 1, 200):
+    case fail(e):
+        test::holds("serve gives up", e, "did not listen on 1")
+    case pending():
+        test::fail("serve gives up", "pending")
+    case ok(got):
+        late Process = got
+        test::stop(&late)
+        test::fail("serve gives up", "port 1 answered")
+idle Process
+test::stop(&idle)
+test::check("stop leaves an unstarted process", idle.pid == 0)
+test::same("talk to a closed port", test::talk(1, "hi").startsWith("dial failed"), True)
+return test::finish()

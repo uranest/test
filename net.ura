@@ -1,0 +1,107 @@
+// A TCP client for checking servers: exact bytes in, raw bytes out.
+
+// connect to 127.0.0.1:port, from source when it is not empty (say "127.0.0.2")
+fn dial(source String, port i32) Promise<Socket>:
+    sock Socket = match Socket::new():
+                  case fail(e):   return Promise::fail(e)
+                  case pending(): return Promise::fail("socket pending\n")
+                  case ok(got):   got
+    if source.size > 0:
+        local Address = match Address::new(source, 0):
+                        case fail(e):   return Promise::fail(e)
+                        case pending(): return Promise::fail("address pending\n")
+                        case ok(got):   got
+        bound Status = sock.bind(&local)
+        match bound:
+            case fail(e):
+                sock.close()
+                return Promise::fail(e)
+            case pending():
+            case ok():
+    address Address = match Address::new("127.0.0.1", port):
+                      case fail(e):   return Promise::fail(e)
+                      case pending(): return Promise::fail("address pending\n")
+                      case ok(got):   got
+    joined Status = sock.connect(&address)
+    match joined:
+        case fail(e):
+            sock.close()
+            return Promise::fail(e)
+        case pending():
+        case ok():
+    return Promise::ok(sock)
+
+// dial for a check: on failure name fails and fd is -1
+fn connect(name String, source String, port i32) Socket:
+    sock Socket
+    sock.fd = -1
+    match test::dial(source, port):
+        case fail(e):
+            test::fail(name, e.trim())
+        case pending():
+            test::fail(name, "pending")
+        case ok(got):
+            sock = got
+    return sock
+
+fn send(sock &Socket, text String) bool:
+    sent Status = sock.sendAll(text)
+    match sent:
+        case fail(_):
+            return False
+        case pending():
+            return False
+        case ok():
+            return True
+    return False
+
+// what the peer sends until it closes or stays quiet for ms
+fn hear(sock &Socket, ms i32) String:
+    out String
+    while True:
+        polled Promise<i16> = sock.poll(cstd::POLLIN, ms)
+        bits i16 = match polled:
+                   case fail(_):   return out
+                   case pending(): return out
+                   case ok(got):   got
+        if bits == 0:
+            return out
+        got Promise<String> = sock.recv(65536)
+        part String = match got:
+                      case fail(_):   return out
+                      case pending(): return out
+                      case ok(text):  text
+        if part.size == 0:
+            return out
+        out.append(&part)
+    return out
+
+// true when the peer closed the connection within ms
+fn hungUp(sock &Socket, ms i32) bool:
+    polled Promise<i16> = sock.poll(cstd::POLLIN, ms)
+    bits i16 = match polled:
+               case fail(_):   return True
+               case pending(): return False
+               case ok(got):   got
+    if bits == 0:
+        return False
+    got Promise<String> = sock.recv(65536)
+    part String = match got:
+                  case fail(_):   return True
+                  case pending(): return False
+                  case ok(text):  text
+    return part.size == 0
+
+// one connection: send text, read until close or 400ms of quiet
+fn talk(port i32, text String) String:
+    return test::talkFrom("", port, text)
+
+fn talkFrom(source String, port i32, text String) String:
+    sock Socket = match test::dial(source, port):
+                  case fail(e):   return $"dial failed: {e}"
+                  case pending(): return "dial pending"
+                  case ok(got):   got
+    test::send(&sock, text)
+    reply String = test::hear(&sock, 400)
+    sock.close()
+    return reply

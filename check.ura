@@ -1,17 +1,34 @@
-passes i32
-fails i32
-
 mod test:
+    passCount i32 = 0
+    failCount i32 = 0
+    skipCount i32 = 0
+
+    fn tty() bool:
+        return io::isTerm(1)
+
     fn pass(name String):
-        passes += 1
-        io::out($"ok  {name}\n")
+        test::passCount += 1
+        io::out($"{io::paint(test::tty(), io::green, "ok")}    {name}\n")
 
     fn fail(name String, why String):
-        fails += 1
-        io::out($"fail  {name}")
+        test::failCount += 1
+        line String = $"{io::paint(test::tty(), io::red, "fail")}  {name}"
         if why.size > 0:
-            io::out($": {why}")
-        io::out("\n")
+            line.join(": ")
+            line.append(&why)
+        io::out($"{line}\n")
+
+    fn skip(name String, why String):
+        test::skipCount += 1
+        line String = $"{io::paint(test::tty(), io::yellow, "skip")}  {name}"
+        if why.size > 0:
+            line.join(": ")
+            line.append(&why)
+        io::out($"{line}\n")
+
+    // a heading for the checks that follow
+    fn group(name String):
+        io::out($"\n{io::paintDim(test::tty(), name)}\n")
 
     fn check(name String, held bool):
         if held:
@@ -19,21 +36,120 @@ mod test:
             return
         test::fail(name, "")
 
+    fn check(name String, held bool, why String):
+        if held:
+            test::pass(name)
+            return
+        test::fail(name, why)
+
     fn same(name String, got String, want String):
         if got == want:
             test::pass(name)
             return
-        test::fail(name, $"got {got}")
+        test::fail(name, $"want {test::shown(want)}, got {test::shown(got)}")
+
+    fn same(name String, got i64, want i64):
+        if got == want:
+            test::pass(name)
+            return
+        test::fail(name, $"want {want}, got {got}")
+
+    fn same(name String, got bool, want bool):
+        if got == want:
+            test::pass(name)
+            return
+        test::fail(name, $"want {want}, got {got}")
 
     fn holds(name String, body String, part String):
         if body.contains(part.chars()):
             test::pass(name)
             return
-        test::fail(name, "missing text")
+        test::fail(name, $"missing {test::shown(part)} in {test::shown(body)}")
 
+    fn lacks(name String, body String, part String):
+        if not body.contains(part.chars()):
+            test::pass(name)
+            return
+        test::fail(name, $"unwanted {test::shown(part)} in {test::shown(body)}")
+
+    // pass on ok(), fail with the error text otherwise
+    fn status(name String, done Status) bool:
+        match done:
+            case fail(e):
+                test::fail(name, e.trim())
+                return False
+            case pending():
+                test::fail(name, "pending")
+                return False
+            case ok():
+                test::pass(name)
+                return True
+        return False
+
+    // text in quotes, line breaks visible, cut after 160 letters
+    fn shown(text String) String:
+        out String = "\""
+        for i in Range::new(0, text.size):
+            if i == 160:
+                out.join("...")
+                break
+            c char = text.data[i]
+            if c == '\r':
+                out.join("\\r")
+            elif c == '\n':
+                out.join("\\n")
+            elif c == '\t':
+                out.join("\\t")
+            elif c == '"':
+                out.join("\\\"")
+            elif (c as u8) < 32:
+                out.join("?")
+            else:
+                out.push(c)
+        out.push('"')
+        return out
+
+    // true once something accepts TCP on 127.0.0.1:port, waiting up to ms
+    fn waitPort(port i32, ms i32) bool:
+        waited i32 = 0
+        while waited <= ms:
+            if test::opens(port):
+                return True
+            time::sleep(50)
+            waited += 50
+        return False
+
+    fn opens(port i32) bool:
+        sock Socket = match Socket::new():
+                      case fail(_):   return False
+                      case pending(): return False
+                      case ok(got):   got
+        address Address = match Address::new("127.0.0.1", port):
+                          case fail(_):   return False
+                          case pending(): return False
+                          case ok(got):   got
+        done bool = False
+        match sock.connect(&address):
+            case ok():
+                done = True
+            case fail(_):
+            case pending():
+        sock.close()
+        return done
+
+    // the totals, then 0 when nothing failed and 1 otherwise
     fn finish() i32:
-        if fails > 0:
-            io::out($"failed {fails}\n")
+        failed String = $", failed {test::failCount}"
+        skipped String = $", skipped {test::skipCount}"
+        line String = $"\npassed {test::passCount}"
+        if test::failCount > 0:
+            line.append(&failed)
+        if test::skipCount > 0:
+            line.append(&skipped)
+        io::out($"{line}\n")
+        if test::failCount > 0:
             return 1
-        io::out($"passed {passes}\n")
         return 0
+
+    use "./process"
+    use "./net"

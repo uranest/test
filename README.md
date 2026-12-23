@@ -5,7 +5,7 @@
 <h1 align="center">test</h1>
 
 <p align="center">
-  Checks for <a href="https://github.com/uranest/ura">ura</a> programs.
+  Unit and end-to-end tests for <a href="https://github.com/uranest/ura">Ura</a>: compare values, start a server, talk to it over TCP, exit 1 on failure.
 </p>
 
 <p align="center">
@@ -88,4 +88,4 @@ ura install test
 
 This library stays in [uranest](https://github.com/uranest). These apps use it:
 
-- [Atelier](https://github.com/mohammedhrima/booking) — Open studios, held sessions, and notes.
+- [Atelier](https://github.com/mohammedhrima/ura-booking) — Open studios, held sessions, and notes.

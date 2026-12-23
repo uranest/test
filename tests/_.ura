@@ -1,6 +1,14 @@
 use "@/core"
 use "@/test"
 
+// the exit code of a command started with test::run
+fn exitCode(command String) Promise<i32>:
+    kid Process = match test::run(command):
+                  case fail(e):   return Promise::fail(e)
+                  case pending(): return Promise::fail("run pending\n")
+                  case ok(got):   got
+    return kid.wait()
+
 // the checks below fail on purpose; the counts prove it
 test::group("pass")
 test::same("text", "ura", "ura")
@@ -35,20 +43,13 @@ test::same("shown", shown, wantShown)
 test::check("port closed", not test::waitPort(1, 100))
 
 test::group("process")
-match test::run("sh -c 'exit 3'"):
+match exitCode("sh -c 'exit 3'"):
     case fail(e):
         test::fail("run", e.trim())
     case pending():
         test::fail("run", "pending")
-    case ok(got):
-        kid Process = got
-        match kid.wait():
-            case fail(e):
-                test::fail("run", e.trim())
-            case pending():
-                test::fail("run", "pending")
-            case ok(code):
-                test::same("run exit code", code as i64, 3)
+    case ok(code):
+        test::same("run exit code", code as i64, 3)
 match test::serve("sleep 5", 1, 200):
     case fail(e):
         test::holds("serve gives up", e, "did not listen on 1")

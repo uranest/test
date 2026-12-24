@@ -8,8 +8,12 @@ fn dial(source String, port i32) Promise<Socket>:
                   case ok(got):   got
     if source.size > 0:
         local Address = match Address::new(source, 0):
-                        case fail(e):   return Promise::fail(e)
-                        case pending(): return Promise::fail("address pending\n")
+                        case fail(e):
+                            sock.close()
+                            return Promise::fail(e)
+                        case pending():
+                            sock.close()
+                            return Promise::fail("address pending\n")
                         case ok(got):   got
         bound Status = sock.bind(&local)
         match bound:
@@ -17,10 +21,16 @@ fn dial(source String, port i32) Promise<Socket>:
                 sock.close()
                 return Promise::fail(e)
             case pending():
+                sock.close()
+                return Promise::fail("bind pending\n")
             case ok():
     address Address = match Address::new("127.0.0.1", port):
-                      case fail(e):   return Promise::fail(e)
-                      case pending(): return Promise::fail("address pending\n")
+                      case fail(e):
+                          sock.close()
+                          return Promise::fail(e)
+                      case pending():
+                          sock.close()
+                          return Promise::fail("address pending\n")
                       case ok(got):   got
     joined Status = sock.connect(&address)
     match joined:
@@ -28,21 +38,23 @@ fn dial(source String, port i32) Promise<Socket>:
             sock.close()
             return Promise::fail(e)
         case pending():
+            sock.close()
+            return Promise::fail("connect pending\n")
         case ok():
     return Promise::ok(sock)
 
 // dial for a check: on failure name fails and fd is -1
 fn connect(name String, source String, port i32) Socket:
-    sock Socket
-    sock.fd = -1
     match test::dial(source, port):
         case fail(e):
             test::fail(name, e.trim())
+            return {fd: -1}
         case pending():
             test::fail(name, "pending")
+            return {fd: -1}
         case ok(got):
-            sock = got
-    return sock
+            return got
+    return {fd: -1}
 
 fn send(sock &Socket, text String) bool:
     sent Status = sock.sendAll(text)
@@ -101,7 +113,10 @@ fn talkFrom(source String, port i32, text String) String:
                   case fail(e):   return $"dial failed: {e}"
                   case pending(): return "dial pending"
                   case ok(got):   got
-    test::send(&sock, text)
+    sent bool = test::send(&sock, text)
+    if not sent:
+        sock.close()
+        return "send failed"
     reply String = test::hear(&sock, 400)
     sock.close()
     return reply

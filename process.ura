@@ -17,11 +17,7 @@ fn run(command String) Promise<Process>:
         shell String = String::new("/bin/sh")
         flag String = String::new("-c")
         line String = $"exec {command}"
-        argv Array<char[]>
-        argv.push(shell.chars())
-        argv.push(flag.chars())
-        argv.push(line.chars())
-        argv.push([])
+        argv Array<char[]> = [shell.chars(), flag.chars(), line.chars(), []]
         cstd::execv(shell.chars(), argv.data as i8[])
         cstd::_exit(127)
     return Promise::ok(kid)

@@ -3,16 +3,13 @@ mod test:
     failCount i32 = 0
     skipCount i32 = 0
 
-    fn tty() bool:
-        return io::isTerm(1)
-
     fn pass(name String):
         test::passCount += 1
-        io::out($"{io::paint(test::tty(), io::green, "ok")}    {name}\n")
+        io::out($"{io::paint(io::isTerm(1), io::green, "ok")}    {name}\n")
 
     fn fail(name String, why String):
         test::failCount += 1
-        line String = $"{io::paint(test::tty(), io::red, "fail")}  {name}"
+        line String = $"{io::paint(io::isTerm(1), io::red, "fail")}  {name}"
         if why.size > 0:
             line.join(": ")
             line.append(&why)
@@ -20,7 +17,7 @@ mod test:
 
     fn skip(name String, why String):
         test::skipCount += 1
-        line String = $"{io::paint(test::tty(), io::yellow, "skip")}  {name}"
+        line String = $"{io::paint(io::isTerm(1), io::yellow, "skip")}  {name}"
         if why.size > 0:
             line.join(": ")
             line.append(&why)
@@ -28,7 +25,7 @@ mod test:
 
     // a heading for the checks that follow
     fn group(name String):
-        io::out($"\n{io::paintDim(test::tty(), name)}\n")
+        io::out($"\n{io::paintDim(io::isTerm(1), name)}\n")
 
     fn check(name String, held bool):
         if held:

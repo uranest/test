@@ -89,3 +89,11 @@ ura install test
 This library stays in [uranest](https://github.com/uranest). These apps use it:
 
 - [Atelier](https://github.com/mohammedhrima/ura-booking) — Open studios, held sessions, and notes.
+- [json](https://github.com/uranest/json) — package tests.
+- [http](https://github.com/uranest/http) — package tests.
+- [postgres](https://github.com/uranest/postgres) — package tests.
+- [mongo](https://github.com/uranest/mongo) — package tests.
+- [clickhouse](https://github.com/uranest/clickhouse) — package tests.
+- [csv](https://github.com/uranest/csv) — package tests.
+- [llama](https://github.com/uranest/llama) — package tests.
+- [ai](https://github.com/uranest/ai) — package tests.
